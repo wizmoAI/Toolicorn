@@ -1,0 +1,96 @@
+name: Release
+
+# The version is the one in pyproject.toml; you choose it (major / minor / patch), nothing is bumped here.
+#   push to dev  -> <version>aN on TestPyPI (alpha, N = 1, 2, ... per version)
+#   push to test -> <version>rcN on TestPyPI (release candidate, N = 1, 2, ... per version)
+#   push to main -> <version> on PyPI, git tag v<version> and a GitHub release
+# A version that is already on PyPI is not published again (warning): set a new version to release.
+# The wheel that is published is the one that was installed and tested (wheel job).
+# Trusted Publishing: pending publishers for this workflow (release.yml) with the environments testpypi / pypi.
+on:
+  push:
+    branches: [dev, test, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: ci
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - id: version
+        run: python .github/scripts/release_version.py ${{ github.ref_name }} --write
+      - if: steps.version.outputs.publish == 'true'
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check dist/*
+      - if: steps.version.outputs.publish == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-dist
+          path: dist/
+
+  wheel:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    uses: ./.github/workflows/wheel.yml
+    with:
+      artifact: release-dist
+
+  testpypi:
+    needs: [build, wheel]
+    if: (github.ref_name == 'dev' || github.ref_name == 'test') && needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/toolicorn/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    needs: [build, wheel]
+    if: github.ref_name == 'main' && needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/toolicorn/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+      - name: Tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v${{ needs.build.outputs.version }}" dist/*
+          --repo "${{ github.repository }}" --target "${{ github.sha }}"
+          --title "v${{ needs.build.outputs.version }}" --generate-notes

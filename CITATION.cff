@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use Toolicorn, please cite it as below."
+title: "Toolicorn: TOOL-Intent Calibrated Open Routing Network"
+abstract: "A calibrated cross-encoder that picks the right tool for an AI agent, or none."
+type: software
+authors:
+  - family-names: Goldschmied
+    given-names: Lukas
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/wizmoAI/Toolicorn"
+keywords:
+  - tool routing
+  - tool selection
+  - agents
+  - calibration

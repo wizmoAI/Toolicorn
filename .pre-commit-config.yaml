@@ -1,0 +1,24 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-added-large-files
+        args: [--maxkb=1024]  # model weights and datasets do not belong in git
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6  # the same version as the dev group in pyproject.toml
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy (strict, src)
+        entry: mypy
+        language: system  # needs torch and transformers: uses the project's environment
+        types: [python]
+        pass_filenames: false
