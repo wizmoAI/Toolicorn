@@ -220,10 +220,18 @@ toolicorn validate --router runs/base/router --test $D/test.jsonl
 from toolicorn import mine_hard_negatives, report_text, train, validate
 
 D = "wizmoAI/toolicorn-dataset"
-hard = mine_hard_negatives(tools=f"{D}/tools.json", out="hard_negatives.json",
-                           requests=[f"{D}/train.jsonl", f"{D}/validation.jsonl", f"{D}/test.jsonl"])
-router = train(tools=f"{D}/tools.json", train=f"{D}/train.jsonl", val=f"{D}/validation.jsonl",
-               hard_negatives=str(hard), out="runs/base")
+hard = mine_hard_negatives(
+    tools=f"{D}/tools.json",
+    out="hard_negatives.json",
+    requests=[f"{D}/train.jsonl", f"{D}/validation.jsonl", f"{D}/test.jsonl"],
+)
+router = train(
+    tools=f"{D}/tools.json",
+    train=f"{D}/train.jsonl",
+    val=f"{D}/validation.jsonl",
+    hard_negatives=str(hard),
+    out="runs/base",
+)
 print(report_text(validate(str(router.path), test=f"{D}/test.jsonl")))
 ```
 
