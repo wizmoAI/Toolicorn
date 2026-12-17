@@ -116,9 +116,17 @@ def test_overrides_change_only_the_named_fields() -> None:
 def test_train_takes_the_data_inputs_as_keywords(monkeypatch: pytest.MonkeyPatch) -> None:
     from toolicorn.training import trainer  # noqa: PLC0415
 
+    class StopError(Exception):
+        pass
+
     seen = []
-    monkeypatch.setattr(trainer, "_pin_dataset", lambda cfg: seen.append(cfg) or (_ for _ in ()).throw(StopIteration))
-    with pytest.raises(StopIteration):
+
+    def stop(cfg: object) -> None:  # records the config, then ends train() early
+        seen.append(cfg)
+        raise StopError
+
+    monkeypatch.setattr(trainer, "_pin_dataset", stop)
+    with pytest.raises(StopError):
         trainer.train(tools="t.json", train="a.jsonl", val="b.jsonl", data={"unseen_tool_share": 0.1}, epochs=1)
     data = seen[0].data
     assert (data.tools, data.train, data.val, data.unseen_tool_share, seen[0].epochs) == (
