@@ -16,14 +16,14 @@ def read_json(path: str | Path, *, error: type[ToolicornError] = DatasetError) -
             router files).
     """
     file = Path(path).expanduser()
+    if file.is_dir():  # checked first: on Windows, reading a folder raises PermissionError, not IsADirectoryError
+        msg = f"{file} is a folder, expected a JSON file"
+        raise error(msg)
     try:
         text = file.read_text(encoding="utf-8")
     except FileNotFoundError as e:
         msg = f"file not found: {file}"
         raise SourceNotFoundError(msg) from e
-    except IsADirectoryError as e:
-        msg = f"{file} is a folder, expected a JSON file"
-        raise error(msg) from e
     except UnicodeDecodeError as e:
         msg = f"{file}: not valid JSON (not UTF-8 text: {e})"
         raise error(msg) from e
