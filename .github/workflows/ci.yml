@@ -28,15 +28,12 @@ jobs:
   test:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30  # a stuck runner fails after 30 min instead of blocking the release
-    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}  # macOS runners often never start: don't block the release
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
         include:
-          - os: macos-26  # the MPS code path; pinned: macos-latest jobs often never got a runner (late 2026)
-            python-version: "3.12"
           - os: windows-latest  # Windows paths (drive letters)
             python-version: "3.12"
     steps:
