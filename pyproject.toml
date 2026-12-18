@@ -118,3 +118,11 @@ max-args = 7  # keyword-only settings arguments; groups of more than seven becom
     "PLR2004",  # literal expected values are the point of a test
 ]
 ".github/scripts/**" = ["D"]
+"docs/**/*.ipynb" = [
+    "ANN",    # notebook helpers are read next to their use, not imported: no annotations
+    "D",      # markdown cells document the steps
+    "N803",   # maths names (X, F) as in the text
+    "N806",
+    "N816",
+    "B905",   # the zipped lists are built from each other in the cell above
+]
