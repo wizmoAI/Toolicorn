@@ -92,14 +92,14 @@ def test_dataset_builds_a_fine_tuning_dataset(tmp_path: Path, capsys: pytest.Cap
     tools = tmp_path / "tools.json"
     tools.write_text(json.dumps({"tools": [{"name": "getWeather", "description": "Weather for a city."}]}))
     requests = tmp_path / "requests.jsonl"
-    lines = [json.dumps({"query": f"weather in town {i}", "tool_id": "getWeather"}) for i in range(20)]
+    lines = [json.dumps({"query": f"weather in town {i}", "tool_id": "getWeather"}) for i in range(40)]
     lines.append(json.dumps({"query": "hello", "tool_id": None, "split": "test"}))
     requests.write_text("\n".join(lines))
     out = tmp_path / "data"
     assert main(["dataset", "--tools", str(tools), "--requests", str(requests), "--out", str(out)]) == 0
     files = {f.name: f.read_text().splitlines() for f in out.iterdir()}
     assert set(files) == {"tools.json", "train.jsonl", "validation.jsonl", "test.jsonl"}
-    assert sum(len(files[f]) for f in ("train.jsonl", "validation.jsonl", "test.jsonl")) == 21
+    assert sum(len(files[f]) for f in ("train.jsonl", "validation.jsonl", "test.jsonl")) == 41
     assert '"hello"' in "".join(files["test.jsonl"]) and "toolicorn mine" in capsys.readouterr().out
     requests.write_text('{"query": "x", "tool_id": "nope"}\n{broken')
     assert main(["dataset", "--tools", str(tools), "--requests", str(requests), "--out", str(out)]) == 1
@@ -138,7 +138,7 @@ def test_format_and_dataset_write_the_same_files_as_python(tmp_path: Path) -> No
 
     requests = tmp_path / "r.jsonl"
     requests.write_text(
-        "".join(json.dumps({"query": f"weather {i}", "tool_id": "getWeather"}) + "\n" for i in range(9))
+        "".join(json.dumps({"query": f"weather {i}", "tool_id": "getWeather"}) + "\n" for i in range(40))
     )
     assert main(["dataset", "--tools", str(mcp), "--requests", str(requests), "--out", str(tmp_path / "a")]) == 0
     files = toolicorn.build_dataset(mcp, requests, out=tmp_path / "b")

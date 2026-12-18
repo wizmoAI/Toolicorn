@@ -35,7 +35,7 @@ from toolicorn.data.candidates import Item
 from toolicorn.data.prepare import Prepared, data_fingerprints, load_prepared
 from toolicorn.data.sampling import Row, fixed_rows, training_row
 from toolicorn.device import free_memory, resolve_device
-from toolicorn.errors import ConfigError, TrainingError
+from toolicorn.errors import ConfigError, DatasetError, TrainingError
 from toolicorn.evaluation.metrics import Metrics, calibrated_metrics, evaluate, format_metrics
 from toolicorn.evaluation.scoring import collect_logits, direct_mask, score_rows
 from toolicorn.hub import dataset_commit, publish, resolve_dir
@@ -440,6 +440,45 @@ def _output_folder(cfg: TrainConfig) -> Path:
     return out
 
 
+MIN_TRAINING_TOOLS = 2  # below: no wrong candidate, nothing to learn
+FEW_REQUESTS_PER_TOOL = 10  # below: a warning, the router and its calibration become unreliable
+
+
+def _check_data_size(prep: Prepared, cfg: TrainConfig) -> None:
+    """Too little data: an error where training cannot work, a warning where it works badly.
+
+    Raises:
+        DatasetError: fewer than MIN_TRAINING_TOOLS tools to train on.
+    """
+    pool = set(prep.train_pool)
+    if len(pool) < MIN_TRAINING_TOOLS:
+        msg = (
+            f"{len(pool)} tool(s) to train on (direct-answer and unseen tools not counted): at least "
+            f"{MIN_TRAINING_TOOLS} are needed, so that a request has a wrong candidate"
+        )
+        raise DatasetError(msg)
+    if len(pool) < cfg.sampling.n_candidates:
+        logger.warning(
+            "only %d tools to train on, fewer than n_candidates=%d: rows offer fewer candidates than a router in use",
+            len(pool),
+            cfg.sampling.n_candidates,
+        )
+    per_tool = dict.fromkeys(sorted(pool), 0)
+    for query in prep.train:
+        for tool_id in set(query.tool_ids) & pool:
+            per_tool[tool_id] += 1
+    few = [f"{t} ({n})" for t, n in per_tool.items() if n < FEW_REQUESTS_PER_TOOL]
+    if few:
+        logger.warning(
+            "%d of %d tools have fewer than %d training requests, e.g. %s: the router and its calibration will be "
+            "unreliable for them",
+            len(few),
+            len(pool),
+            FEW_REQUESTS_PER_TOOL,
+            ", ".join(few[:5]),
+        )
+
+
 def _initial_model(cfg: TrainConfig, device: str) -> Toolicorn:
     if cfg.init_router:  # fine-tuning: the router's encoder and head as the starting point
         model = Toolicorn.from_pretrained(cfg.init_router, device=device)
@@ -484,6 +523,7 @@ def train(
     prep = load_prepared(cfg.data, seed=cfg.seed, direct=direct)
     if direct:
         logger.info("fine-tuning: direct-answer tools of %s: %s", cfg.init_router, ", ".join(prep.direct) or "-")
+    _check_data_size(prep, cfg)
     train_pool = set(prep.train_pool)
     items = [prep.item(q, train_pool) for q in prep.train]
     logger.info(

@@ -79,8 +79,8 @@ removing or reordering requests never changes another request's candidates.
 
 You decide which requests are used for what, as with `Trainer(train_dataset=..., eval_dataset=...)` or the splits of
 a Hub dataset: a tools file plus one request file per purpose. `train()` takes `train` and `val`, `validate()` takes
-`test`, `recalibrate()` takes `val`. Nothing is split inside the package, so a test set stays the same file whatever
-the training settings are; the fingerprints stored with every router warn when its files changed since training.
+`test`, `recalibrate()` takes `val`. The fingerprints stored with every router warn when its files changed since
+training.
 
 - Without `val`, 10% of the training requests are held out at random (by the training seed, so validation and
   recalibration rebuild exactly the same requests).

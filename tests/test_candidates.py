@@ -1,5 +1,6 @@
 """Evaluation candidate lists: nested over K, independent of the training settings, one sampler for all sets."""
 
+import random
 from dataclasses import replace
 from pathlib import Path
 
@@ -7,7 +8,7 @@ from tests.support import data_parts, prepared, write_data
 from toolicorn.config import seeds
 from toolicorn.config.eval import EvalProtocol
 from toolicorn.config.train import DataConfig
-from toolicorn.data.candidates import entries_for
+from toolicorn.data.candidates import Item, draw_candidates, entries_for
 from toolicorn.data.prepare import Prepared, load_prepared
 from toolicorn.data.sampling import fixed_rows
 
@@ -71,3 +72,11 @@ def test_candidates_depend_on_the_request_not_its_position() -> None:
     forward = entries_for(prep, prep.test, EvalProtocol(), seed_offset=0)
     backward = entries_for(prep, list(reversed(prep.test)), EvalProtocol(), seed_offset=0)
     assert {e.query: e.ordered for e in forward} == {e.query: e.ordered for e in backward}
+
+
+def test_hard_negatives_never_make_a_row_wider_than_n() -> None:
+    # few tools: more hard negatives (3) than free places (n=2); all rows of a batch need the same width
+    pool = ["a", "b", "c"]
+    for item in (Item("x", ("a",), ("b", "c"), frozenset()), Item("y", (), ("a", "b", "c"), frozenset())):
+        drawn = draw_candidates(item, pool, 2, random.Random(0), direct=[], p_missing=0.0, n_hard=3)
+        assert len(drawn.ordered) == 2

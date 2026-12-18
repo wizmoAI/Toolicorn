@@ -79,7 +79,8 @@ def build_dataset(
         The written files.
 
     Raises:
-        DatasetError: the tools or requests are malformed, a request names an unknown tool, or a split is unknown.
+        DatasetError: the tools or requests are malformed, a request names an unknown tool, a split is unknown,
+            or the validation or test set is empty although its share is above 0.
     """
     if not (val_share >= 0 and test_share >= 0 and val_share + test_share <= 1):
         msg = f"val_share and test_share must be at least 0 and sum to at most 1, got {val_share} + {test_share}"
@@ -100,6 +101,13 @@ def build_dataset(
         role: parse_requests(rows, where=f"{requests} ({role})") for role, rows in parts.items()
     }
     check_requests(tool_list, queries)
+    for role, share in (("val", val_share), ("test", test_share)):
+        if share > 0 and not queries[role]:
+            msg = (
+                f"the {role} set is empty ({len(records)} requests, {role}_share={share}): add requests, give some a "
+                f'"split": "{role}", or set {role}_share=0'
+            )
+            raise DatasetError(msg)
     folder = Path(out).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
     paths = {role: save_requests(qs, folder / REQUEST_FILES[role]) for role, qs in queries.items()}

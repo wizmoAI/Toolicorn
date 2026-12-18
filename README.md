@@ -72,7 +72,8 @@ action, scope or time (e.g. `reschedule_meeting`, `cancel_meeting`, `decline_mee
 Toolicorn's training data. All methods get the same 2,193 training and 320 validation requests and are tested on the
 same 1,664 held-out requests (26 per tool) with the same candidate lists: 8 candidate tools per request, 3 of them hard
 negatives; in 151 requests the correct tool is withheld, so abstaining is the correct decision. The data is on the Hub
-as [wizmoAI/validation_data](https://huggingface.co/datasets/wizmoAI/validation_data).
+in [wizmoAI/toolicorn-dataset](https://huggingface.co/datasets/wizmoAI/toolicorn-dataset) (configs `validation_queries`
+and `validation_tools`).
 
 - **Toolicorn**: [wizmoAI/toolicorn-router](https://huggingface.co/wizmoAI/toolicorn-router) (DeBERTa-v3-base),
   fine-tuned on the training requests (3 epochs) and calibrated on the validation requests.
@@ -133,6 +134,34 @@ toolicorn train --init-router wizmoAI/toolicorn-router --tools my_data/tools.jso
 toolicorn validate --router runs/my_router/router --test my_data/test.jsonl
 ```
 
+`github_mcp.json` is the answer of an MCP server to `tools/list`, saved as it is (OpenAI and Anthropic tool lists work
+the same way):
+
+```json
+{
+  "tools": [
+    {
+      "name": "create_issue",
+      "description": "Create a new issue in a GitHub repository.",
+      "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "title": {"type": "string"}, "body": {"type": "string"}}, "required": ["repo", "title"]}
+    },
+    {
+      "name": "list_pull_requests",
+      "description": "List open or closed pull requests of a GitHub repository.",
+      "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "state": {"type": "string", "enum": ["open", "closed", "all"]}}, "required": ["repo"]}
+    },
+    {
+      "name": "merge_pull_request",
+      "description": "Merge a pull request into its base branch.",
+      "inputSchema": {"type": "object", "properties": {"repo": {"type": "string"}, "number": {"type": "integer"}}, "required": ["repo", "number"]}
+    }
+  ]
+}
+```
+
+The router reads the name and the description; the `inputSchema` is added to the description only with
+`--with-params` (`with_params=True` in Python).
+
 `my_requests.jsonl` holds one request per line: `{"query": "...", "tool_id": "<a tool id or null>"}` (optional
 `"also_fits"`, `"candidates"` and `"split"`: train / val / test; requests without one are assigned at random). You can
 also write the three request files yourself; `toolicorn dataset` only checks and splits. Without `toolicorn mine`,
@@ -162,10 +191,30 @@ report = validate(router.path, test=files.test)  # validate
 print(report_text(report))  # what `toolicorn validate` prints; saved to report["path"]
 ```
 
-**Data in memory.** `tools`, `train`, `val` and `test` also take a list of dicts, e.g. from pandas:
-`train(tools=tool_records, train=df.to_dict("records"))` (not `df.to_dict()`; `NaN` reads as missing, so a `NaN`
-`tool_id` means no tool). `training_info.json` then stores `in-memory:<sha256>` instead of a path, so validating or
-recalibrating that router needs `test=` / `val=` and `tools=` again.
+**Data in a pandas DataFrame.** Keep all requests in one DataFrame with the columns `query`, `tool_id` (`None` or
+`NaN`: no tool fits), optionally `also_fits` and `split` (`"train"`, `"val"` or `"test"`; rows without one are assigned
+at random), and pass it to `build_dataset` as records (`to_dict("records")`, not `to_dict()`):
+
+```python
+import pandas as pd
+
+df = pd.DataFrame(
+    [
+        {"query": "Open a bug report in acme/web", "tool_id": "create_issue", "split": "train"},
+        {"query": "What's the weather in Vienna tomorrow?", "tool_id": None, "split": "train"},
+        {"query": "Show me all closed pull requests of acme/api", "tool_id": "list_pull_requests", "split": "val"},
+        {"query": "Go ahead and merge pull request #7 in acme/api", "tool_id": "merge_pull_request", "split": "test"},
+        # ...
+    ]
+)
+files = build_dataset("my_tools.json", df.to_dict("records"), out="my_data")  # then mine, train and validate as above
+```
+
+`train` and `validate` also take the records directly (`train=..., val=..., test=...`, without `build_dataset`), but
+then `mine_hard_negatives` cannot run, because it reads request files: training sees only random wrong tools, which are
+easy, and the calibration misses the hard cases. `training_info.json` also stores `in-memory:<sha256>` instead of a
+path, so validating or recalibrating that router later needs `test=` / `val=` and `tools=` again. Use this for quick
+experiments, `build_dataset` for a real fine-tune.
 
 **Without validation requests**, 10% of the training requests are held out at random (by `--seed`) for the best
 epoch and the calibration, with a warning.

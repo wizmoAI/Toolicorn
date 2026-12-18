@@ -125,7 +125,7 @@ def draw_candidates(
     exclude = set(correct) | set(item.avoid) | set(direct)
     hard = [t for t in dict.fromkeys(item.hard) if t not in exclude]
     rng.shuffle(hard)
-    hard = hard[:n_hard]
+    hard = hard[: max(0, min(n_hard, n - len(real)))]  # never more than n tools: all rows of a batch need one width
     rest = random_prefix(pool, n - len(real) - len(hard), rng, exclude=exclude | set(hard))
     return Candidates(
         ordered=tuple(real + hard + rest),
