@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# environments and secrets
+.venv/
+venv/
+.env
+
+# tool caches and reports
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# model weights and training outputs (they belong on the Hugging Face Hub, not in git)
+checkpoints/
+*.pt
+*.pth
+*.safetensors
